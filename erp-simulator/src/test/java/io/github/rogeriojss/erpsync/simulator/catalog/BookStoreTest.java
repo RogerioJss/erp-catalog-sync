@@ -66,6 +66,14 @@ class BookStoreTest {
     }
 
     @Test
+    void canChangeABookWithoutMovingItsDate() {
+        List<Book> changed = store.changeRandomBooks(5, true);
+
+        assertThat(readAllFrom(BookCursor.startingAt(NOW), 7)).isEmpty();
+        assertThat(store.findPage(null, CATALOG_SIZE, Set.of()).items()).hasSize(CATALOG_SIZE).containsAll(changed);
+    }
+
+    @Test
     void hidesOmittedBooksWithoutShrinkingThePage() {
         Set<String> omitted = Set.copyOf(skusOf(store.findPage(null, 3, Set.of()).items()));
 

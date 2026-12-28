@@ -45,12 +45,16 @@ public class BookStore {
         return new BookPage(items, BookCursor.of(items.getLast()).encode());
     }
 
-    public synchronized List<Book> changeRandomBooks(int amount) {
-        Instant changedAt = now();
+    public List<Book> changeRandomBooks(int amount) {
+        return changeRandomBooks(amount, false);
+    }
+
+    public synchronized List<Book> changeRandomBooks(int amount, boolean keepDate) {
+        Instant now = now();
         return random.ints(0, books.size())
                 .distinct()
                 .limit(Math.min(amount, books.size()))
-                .mapToObj(index -> change(index, changedAt))
+                .mapToObj(index -> change(index, keepDate ? books.get(index).updatedAt() : now))
                 .toList();
     }
 

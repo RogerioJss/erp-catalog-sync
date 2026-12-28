@@ -21,7 +21,9 @@ class ChangeController {
     }
 
     @PostMapping
-    List<Book> change(@RequestParam(defaultValue = "10") @Min(1) @Max(1000) int amount) {
-        return store.changeRandomBooks(amount);
+    List<Book> change(
+            @RequestParam(defaultValue = "10") @Min(1) @Max(1000) int amount,
+            @RequestParam(defaultValue = "false") boolean keepDate) {
+        return store.changeRandomBooks(amount, keepDate);
     }
 }
