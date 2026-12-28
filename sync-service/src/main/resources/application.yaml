@@ -1,0 +1,26 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: sync-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/catalog
+    username: catalog
+    password: catalog
+  rabbitmq:
+    listener:
+      simple:
+        concurrency: 2
+        prefetch: 2
+        default-requeue-rejected: false
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 10s
+
+sync:
+  erp-url: http://localhost:8081
+  page-size: 500
+  interval: 1m
+  initial-delay: 5s
