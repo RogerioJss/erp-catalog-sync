@@ -8,6 +8,13 @@ spring:
     url: jdbc:postgresql://localhost:5432/catalog
     username: catalog
     password: catalog
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
   rabbitmq:
     listener:
       simple:
@@ -26,3 +33,12 @@ sync:
   initial-delay: 5s
   retry-delay: 500ms
   stalled-after: 3m
+  reconciliation:
+    cron: "0 0 3 * * *"
+    max-missing-percent: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus

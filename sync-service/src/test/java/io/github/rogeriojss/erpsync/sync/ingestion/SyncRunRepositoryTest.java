@@ -26,11 +26,11 @@ class SyncRunRepositoryTest extends IntegrationTest {
         runs.finishReading(runId, 2, NOON);
 
         runs.registerAppliedBlock(runId, 2);
-        assertThat(runs.completeIfAllBlocksApplied(runId)).isFalse();
+        assertThat(runs.completeIfAllBlocksApplied(runId)).isEmpty();
         assertThat(runs.lastCompletedReadUntil()).isEmpty();
 
         runs.registerAppliedBlock(runId, 1);
-        assertThat(runs.completeIfAllBlocksApplied(runId)).isTrue();
+        assertThat(runs.completeIfAllBlocksApplied(runId)).isPresent();
         assertThat(runs.lastCompletedReadUntil()).contains(NOON);
     }
 
@@ -42,7 +42,7 @@ class SyncRunRepositoryTest extends IntegrationTest {
         runs.registerAppliedBlock(runId, 1);
         runs.registerAppliedBlock(runId, 1);
 
-        assertThat(runs.completeIfAllBlocksApplied(runId)).isFalse();
+        assertThat(runs.completeIfAllBlocksApplied(runId)).isEmpty();
     }
 
     @Test
@@ -50,7 +50,7 @@ class SyncRunRepositoryTest extends IntegrationTest {
         long runId = start();
         runs.registerAppliedBlock(runId, 1);
 
-        assertThat(runs.completeIfAllBlocksApplied(runId)).isFalse();
+        assertThat(runs.completeIfAllBlocksApplied(runId)).isEmpty();
     }
 
     @Test
@@ -60,7 +60,7 @@ class SyncRunRepositoryTest extends IntegrationTest {
         runs.registerAppliedBlock(runId, 1);
         runs.fail(runId);
 
-        assertThat(runs.completeIfAllBlocksApplied(runId)).isFalse();
+        assertThat(runs.completeIfAllBlocksApplied(runId)).isEmpty();
         assertThat(runs.lastCompletedReadUntil()).isEmpty();
     }
 

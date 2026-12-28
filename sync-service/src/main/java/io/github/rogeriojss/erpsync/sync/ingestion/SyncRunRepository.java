@@ -69,15 +69,30 @@ class SyncRunRepository {
                 .update();
     }
 
-    boolean completeIfAllBlocksApplied(long runId) {
+    Optional<Duration> completeIfAllBlocksApplied(long runId) {
         return jdbc.sql("""
                         UPDATE sync_run SET status = 'COMPLETED', finished_at = now()
                         WHERE id = :runId
                           AND status = 'RUNNING'
                           AND blocks_total = (SELECT count(*) FROM sync_run_block WHERE run_id = :runId)
+                        RETURNING EXTRACT(EPOCH FROM finished_at - started_at) * 1000
                         """)
                 .param("runId", runId)
-                .update() == 1;
+                .query(Long.class)
+                .optional()
+                .map(Duration::ofMillis);
+    }
+
+    double secondsSinceLastCompletedRun() {
+        return jdbc.sql("""
+                        SELECT EXTRACT(EPOCH FROM now() - finished_at) FROM sync_run
+                        WHERE status = 'COMPLETED'
+                        ORDER BY finished_at DESC
+                        LIMIT 1
+                        """)
+                .query(Double.class)
+                .optional()
+                .orElse(Double.NaN);
     }
 
     void fail(long runId) {

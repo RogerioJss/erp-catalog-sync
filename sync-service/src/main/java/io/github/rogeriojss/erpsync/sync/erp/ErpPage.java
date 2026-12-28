@@ -1,7 +1,7 @@
-package io.github.rogeriojss.erpsync.sync.ingestion;
+package io.github.rogeriojss.erpsync.sync.erp;
 
 import io.github.rogeriojss.erpsync.sync.catalog.Book;
 import java.util.List;
 
-record ErpPage(List<Book> items, String nextCursor) {
+public record ErpPage(List<Book> items, String nextCursor) {
 }

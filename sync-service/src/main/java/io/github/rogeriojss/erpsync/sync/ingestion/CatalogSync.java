@@ -1,6 +1,8 @@
 package io.github.rogeriojss.erpsync.sync.ingestion;
 
 import io.github.rogeriojss.erpsync.sync.SyncProperties;
+import io.github.rogeriojss.erpsync.sync.erp.ErpClient;
+import io.github.rogeriojss.erpsync.sync.erp.ErpPage;
 import java.time.Instant;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -15,12 +17,19 @@ class CatalogSync {
     private final ErpClient erp;
     private final BlockPublisher publisher;
     private final SyncRunRepository runs;
+    private final RunFinisher finisher;
     private final SyncProperties properties;
 
-    CatalogSync(ErpClient erp, BlockPublisher publisher, SyncRunRepository runs, SyncProperties properties) {
+    CatalogSync(
+            ErpClient erp,
+            BlockPublisher publisher,
+            SyncRunRepository runs,
+            RunFinisher finisher,
+            SyncProperties properties) {
         this.erp = erp;
         this.publisher = publisher;
         this.runs = runs;
+        this.finisher = finisher;
         this.properties = properties;
     }
 
@@ -63,8 +72,6 @@ class CatalogSync {
 
         runs.finishReading(runId, blocks, readUntil);
         log.info("Run {} read {} books in {} blocks, changed since {}", runId, books, blocks, changedSince);
-        if (runs.completeIfAllBlocksApplied(runId)) {
-            log.info("Run {} completed", runId);
-        }
+        finisher.finishIfAllBlocksApplied(runId);
     }
 }

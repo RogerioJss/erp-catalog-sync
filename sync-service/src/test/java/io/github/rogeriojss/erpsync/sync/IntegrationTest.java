@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -12,7 +13,13 @@ import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-@SpringBootTest(properties = {"sync.initial-delay=1h", "sync.retry-delay=200ms"})
+@SpringBootTest(properties = {
+        "sync.initial-delay=1h",
+        "sync.retry-delay=200ms",
+        "sync.reconciliation.cron=-",
+        "sync.reconciliation.max-missing-percent=50"
+})
+@AutoConfigureMockMvc
 public abstract class IntegrationTest {
 
     @ServiceConnection
@@ -41,7 +48,7 @@ public abstract class IntegrationTest {
     @BeforeEach
     void startClean() {
         ERP.reset();
-        jdbc.sql("TRUNCATE book, sync_run, sync_run_block").update();
+        jdbc.sql("TRUNCATE book, sync_run, sync_run_block, reconciliation, reconciliation_seen_book").update();
         queues.purgeQueue("catalog.book-blocks");
         queues.purgeQueue("catalog.book-blocks.failed");
     }

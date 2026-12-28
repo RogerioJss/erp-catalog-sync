@@ -1,4 +1,4 @@
-package io.github.rogeriojss.erpsync.sync.ingestion;
+package io.github.rogeriojss.erpsync.sync.erp;
 
 import io.github.rogeriojss.erpsync.sync.SyncProperties;
 import java.time.Instant;
@@ -10,7 +10,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 @Component
-class ErpClient {
+public class ErpClient {
 
     private final RestClient http;
     private final int pageSize;
@@ -25,7 +25,7 @@ class ErpClient {
             maxRetries = 3,
             delayString = "${sync.retry-delay}",
             multiplier = 2)
-    ErpPage fetchPage(Instant changedSince, String cursor) {
+    public ErpPage fetchPage(Instant changedSince, String cursor) {
         return http.get()
                 .uri(uri -> uri.path("/api/books")
                         .queryParam("size", pageSize)

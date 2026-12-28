@@ -15,7 +15,11 @@ import java.util.stream.Collectors;
 
 public class FakeErp {
 
-    private record Answer(int status, String body) {
+    private record Answer(int status, String body, Runnable before) {
+
+        Answer(int status, String body) {
+            this(status, body, () -> { });
+        }
     }
 
     private final HttpServer server;
@@ -42,9 +46,13 @@ public class FakeErp {
     }
 
     public void willReturnPage(String nextCursor, Book... books) {
+        willReturnPageAfter(() -> { }, nextCursor, books);
+    }
+
+    public void willReturnPageAfter(Runnable before, String nextCursor, Book... books) {
         String items = List.of(books).stream().map(FakeErp::json).collect(Collectors.joining(","));
         String cursor = nextCursor == null ? "null" : "\"" + nextCursor + "\"";
-        answers.add(new Answer(200, "{\"items\":[" + items + "],\"nextCursor\":" + cursor + "}"));
+        answers.add(new Answer(200, "{\"items\":[" + items + "],\"nextCursor\":" + cursor + "}", before));
     }
 
     public void willReturn(String json) {
@@ -68,6 +76,7 @@ public class FakeErp {
     private void answer(HttpExchange exchange) throws IOException {
         queries.add(exchange.getRequestURI().getQuery());
         Answer answer = answers.remove();
+        answer.before().run();
         byte[] body = answer.body().getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(answer.status(), body.length);
