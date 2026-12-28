@@ -13,6 +13,10 @@ public class FaultInjector {
         return settings.get().omittedSkus();
     }
 
+    public Set<String> pricelessSkus() {
+        return settings.get().pricelessSkus();
+    }
+
     FaultSettings current() {
         return settings.get();
     }

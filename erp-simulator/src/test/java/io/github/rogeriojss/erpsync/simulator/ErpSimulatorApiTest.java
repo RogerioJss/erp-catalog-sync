@@ -81,6 +81,18 @@ class ErpSimulatorApiTest {
     }
 
     @Test
+    void sendsTheConfiguredBooksWithoutPrice() {
+        configureFaults("""
+                {"pricelessSkus": ["BK-000001"]}
+                """);
+
+        MvcTestResult response = get("/api/books?size=2");
+
+        assertThat(response).bodyJson().extractingPath("$.items[0].price").isNull();
+        assertThat(response).bodyJson().extractingPath("$.items[1].price").isNotNull();
+    }
+
+    @Test
     void rejectsInvalidFaultSettings() {
         assertThat(putFaults("""
                 {"delayMillis": -1}

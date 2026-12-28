@@ -26,7 +26,8 @@ class BookController {
             @RequestParam(required = false) Instant updatedSince,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "500") @Min(1) @Max(1000) int size) {
-        return store.findPage(startingPoint(updatedSince, cursor), size, faults.omittedSkus());
+        return store.findPage(startingPoint(updatedSince, cursor), size, faults.omittedSkus())
+                .withoutPriceFor(faults.pricelessSkus());
     }
 
     private BookCursor startingPoint(Instant updatedSince, String cursor) {
