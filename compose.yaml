@@ -1,0 +1,8 @@
+services:
+  erp-simulator:
+    build:
+      context: .
+      dockerfile: erp-simulator/Dockerfile
+    ports:
+      - "8081:8081"
+    mem_limit: 384m
