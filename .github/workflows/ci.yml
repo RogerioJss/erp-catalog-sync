@@ -40,3 +40,9 @@ jobs:
           done
           docker compose logs sync-service
           exit 1
+      - name: Reconcile and query the catalog
+        run: |
+          curl --fail --silent -X POST http://localhost:8090/admin/reconciliations
+          curl --fail --silent http://localhost:8090/api/reconciliations | tee /dev/stderr | grep -q '"status":"COMPLETED"'
+          curl --fail --silent "http://localhost:8090/api/books?size=1" | tee /dev/stderr | grep -q '"totalItems":50000'
+          curl --fail --silent http://localhost:8091/actuator/prometheus | grep '^sync_last_completed_age_seconds'

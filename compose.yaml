@@ -36,6 +36,8 @@ services:
       context: .
       args:
         MODULE: sync-service
+    ports:
+      - "8090-8091:8080"
     environment:
       SYNC_ERP_URL: http://erp-simulator:8081
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/catalog

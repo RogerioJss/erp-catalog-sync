@@ -24,4 +24,4 @@ principal.
 - Reenviar é seguro em qualquer momento: a gravação por versão ignora o que já ficou velho (decisão 0002).
 - O reenvio publica antes de confirmar a retirada. Se cair entre as duas coisas, a mensagem se repete, o que
   não faz mal; na ordem contrária, ela se perderia.
-- Alguém precisa olhar a fila de falhas. A métrica para isso vem na etapa 4.
+- Alguém precisa olhar a fila de falhas. A métrica `sync_failed_blocks` existe para gerar esse alerta.

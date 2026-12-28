@@ -17,6 +17,6 @@ as linhas na mesma sequência e não entram em deadlock.
 ## Consequências
 - Repetir qualquer mensagem é seguro. O resto do projeto se apoia nisso.
 - Depende de o ERP mudar a data sempre que muda o livro. Uma mudança sem data nova passa despercebida
-  até a conciliação, que vem na etapa 4.
-- Se a data de um livro voltar no tempo, a versão é ignorada. É o que acontece ao reiniciar só o
-  simulador, que recria o catálogo: use `docker compose down` para recomeçar do zero.
+  até a conciliação (decisão 0006).
+- Se a data de um livro voltar no tempo, a versão também espera a conciliação. É o que acontece ao reiniciar
+  só o simulador, que recria o catálogo.

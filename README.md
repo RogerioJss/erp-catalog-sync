@@ -3,8 +3,7 @@
 Sincronização incremental de catálogo (produto, preço e estoque) entre um ERP e uma loja: só o que mudou,
 sem duplicar e sem perder registro quando algo cai no meio.
 
-> **Em construção.** Prontos: o simulador do ERP, a carga incremental e o tratamento de falhas. Próxima etapa:
-> conciliação, API de consulta e métricas. O domínio é fictício: uma livraria com dados gerados.
+> O domínio é fictício: uma livraria com dados gerados. Falta a última etapa: as medições de desempenho.
 
 ## Como funciona
 
@@ -24,6 +23,7 @@ flowchart LR
 3. O consumidor grava o bloco. Livro repetido ou atrasado não sobrescreve um mais novo.
 4. A rodada só conta como completa quando todos os blocos foram gravados. Se algo falhar, a próxima
    recomeça do mesmo ponto.
+5. Uma vez por dia, a conciliação lê o catálogo inteiro, corrige o que mudou sem aviso e desativa o que sumiu.
 
 ## Quando algo dá errado
 
@@ -34,6 +34,7 @@ flowchart LR
 | A falha não passa | Guarda o bloco na fila de falhas e refaz a rodada do mesmo ponto |
 | O serviço morre no meio | A rodada parada há 3 minutos é encerrada e outra começa |
 | Duas cópias do serviço | Só uma rodada por vez; a outra cópia ajuda a gravar |
+| Muitos livros somem do ERP de uma vez | A conciliação para sem desativar nenhum e registra o bloqueio |
 
 ## Rodar
 
@@ -43,24 +44,33 @@ Precisa só do Docker:
 docker compose up --build
 ```
 
-Acompanhar as rodadas e os livros:
+A API fica em http://localhost:8090:
 
-```bash
-docker compose exec postgres psql -U catalog -c "SELECT * FROM sync_run ORDER BY id DESC LIMIT 5"
-docker compose exec postgres psql -U catalog -c "SELECT * FROM book ORDER BY source_updated_at DESC LIMIT 5"
-```
+| Rota | Para quê |
+|---|---|
+| `GET /api/books?title=mapa&page=0&size=20` | Busca livros ativos por parte do título |
+| `GET /api/books/BK-000001` | Um livro, ativo ou não |
+| `GET /api/sync-runs` | As últimas 20 rodadas |
+| `GET /api/reconciliations` | As últimas 20 conciliações |
+| `POST /admin/reconciliations` | Roda a conciliação na hora |
+| `POST /admin/failed-blocks/replay` | Devolve as falhas à fila principal |
+| `GET /actuator/prometheus` | Métricas |
 
 O painel do RabbitMQ fica em http://localhost:15673 (`guest`/`guest`). As falhas ficam na fila
-`catalog.book-blocks.failed`. Para devolver todas à fila principal:
-
-```bash
-docker compose exec sync-service wget -qO- --post-data= http://localhost:8080/admin/failed-blocks/replay
-```
-
-O reenvio resolve falha nossa, como banco fora do ar. Um livro inválido volta para a fila de falhas até o ERP
+`catalog.book-blocks.failed`. O reenvio resolve falha nossa, como banco fora do ar. Um livro inválido volta para a fila de falhas até o ERP
 corrigi-lo.
 
-Rodar com duas cópias: `docker compose up --build --scale sync-service=2`
+Rodar com duas cópias: `docker compose up --build --scale sync-service=2`. Elas ficam nas portas 8090 e 8091.
+
+### Métricas que valem alerta
+
+| Métrica | O que diz |
+|---|---|
+| `sync_last_completed_age_seconds` | Há quanto tempo a última rodada fechou. É a que mostra dado velho |
+| `sync_failed_blocks` | Mensagens paradas na fila de falhas |
+| `sync_run_duration_seconds` | Quanto as rodadas demoram |
+| `catalog_books_saved_total` | Livros gravados ou alterados |
+| `catalog_reconciliations_total` | Conciliações por resultado, inclusive `BLOCKED` |
 
 ## O simulador do ERP
 
@@ -69,11 +79,11 @@ Imita a API de um ERP com 50 mil livros. A cada 10 segundos, 50 deles mudam de p
 | Rota | Para quê |
 |---|---|
 | `GET /api/books?updatedSince=&cursor=&size=` | Lista em páginas; `updatedSince` traz só o que mudou |
-| `POST /admin/changes?amount=10` | Muda livros na hora |
+| `POST /admin/changes?amount=10&keepDate=false` | Muda livros na hora; com `keepDate=true`, sem mudar a data |
 | `PUT /admin/faults` | Liga falhas: `delayMillis`, `failNextRequests`, `omittedSkus`, `pricelessSkus` |
 | `DELETE /admin/faults` | Desliga as falhas |
 
-As rotas `/admin` existem para teste e demonstração, por isso não têm autenticação.
+As rotas `/admin`, nos dois serviços, existem para teste e demonstração, por isso não têm autenticação.
 
 ## Decisões
 
@@ -82,6 +92,8 @@ As rotas `/admin` existem para teste e demonstração, por isso não têm autent
 - [0003 — A rodada só avança completa](docs/decisoes/0003-rodada-so-avanca-completa.md)
 - [0004 — Três destinos para uma falha](docs/decisoes/0004-tres-destinos-para-uma-falha.md)
 - [0005 — Uma rodada por vez](docs/decisoes/0005-uma-rodada-por-vez.md)
+- [0006 — Conciliação diária](docs/decisoes/0006-conciliacao-diaria.md)
+- [0007 — Gravar com SQL, consultar com JPA](docs/decisoes/0007-gravar-com-sql-consultar-com-jpa.md)
 
 ## Testes
 
