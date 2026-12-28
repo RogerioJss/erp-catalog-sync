@@ -1,0 +1,10 @@
+services:
+  erp-simulator:
+    environment:
+      SIMULATOR_CATALOG_SIZE: ${CATALOG_SIZE}
+      SIMULATOR_CHANGES_PER_TICK: 0
+    mem_limit: 1g
+
+  sync-service:
+    environment:
+      SYNC_INITIAL_DELAY: 1h
