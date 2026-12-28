@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker compose build
-      - run: docker compose up --wait --wait-timeout 120
+      - run: docker compose up --wait --wait-timeout 120 --scale sync-service=2
       - name: Wait for the first run to load the whole catalog
         run: |
           for attempt in $(seq 1 30); do
