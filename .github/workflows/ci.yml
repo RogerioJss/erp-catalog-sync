@@ -11,6 +11,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: [erp-simulator, sync-service]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -18,12 +21,22 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - run: ./mvnw -B -ntp verify
+      - run: ./mvnw -B -ntp -pl ${{ matrix.module }} verify
 
-  image:
+  end-to-end:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: docker compose build
-      - run: docker compose up --wait --wait-timeout 90
-      - run: curl --fail --silent "http://localhost:8081/api/books?size=1"
+      - run: docker compose up --wait --wait-timeout 120
+      - name: Wait for the first run to load the whole catalog
+        run: |
+          for attempt in $(seq 1 30); do
+            books=$(docker compose exec -T postgres psql -U catalog -tAc "SELECT count(*) FROM book")
+            runs=$(docker compose exec -T postgres psql -U catalog -tAc "SELECT count(*) FROM sync_run WHERE status = 'COMPLETED'")
+            echo "books=$books completed_runs=$runs"
+            if [ "$books" = "50000" ] && [ "$runs" -ge 1 ]; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs sync-service
+          exit 1
