@@ -1,0 +1,6 @@
+services:
+  sync-service:
+    deploy:
+      replicas: 2
+    ports: !override
+      - "8090-8091:8080"

@@ -23,12 +23,22 @@ jobs:
           cache: maven
       - run: ./mvnw -B -ntp -pl ${{ matrix.module }} verify
 
-  end-to-end:
+  secrets:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --no-banner
+
+  end-to-end:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: compose.yaml:compose.two-copies.yaml
+    steps:
+      - uses: actions/checkout@v7
       - run: docker compose build
-      - run: docker compose up --wait --wait-timeout 120 --scale sync-service=2
+      - run: docker compose up --wait --wait-timeout 120
       - name: Wait for the first run to load the whole catalog
         run: |
           for attempt in $(seq 1 30); do
