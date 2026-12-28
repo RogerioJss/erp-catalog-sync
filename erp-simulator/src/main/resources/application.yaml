@@ -1,0 +1,18 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: erp-simulator
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    deserialization:
+      fail-on-null-for-primitives: false
+
+simulator:
+  catalog-size: 50000
+  seed: 42
+  changes-per-tick: 50
+  change-interval: 10s
