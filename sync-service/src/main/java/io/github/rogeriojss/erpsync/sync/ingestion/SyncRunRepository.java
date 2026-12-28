@@ -1,5 +1,6 @@
 package io.github.rogeriojss.erpsync.sync.ingestion;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -27,11 +28,27 @@ class SyncRunRepository {
                 .optional();
     }
 
-    long start(Instant changedSince) {
-        return jdbc.sql("INSERT INTO sync_run (status, changed_since) VALUES ('RUNNING', :changedSince) RETURNING id")
+    Optional<Long> startIfNoneIsRunning(Instant changedSince) {
+        return jdbc.sql("""
+                        INSERT INTO sync_run (status, changed_since) VALUES ('RUNNING', :changedSince)
+                        ON CONFLICT DO NOTHING
+                        RETURNING id
+                        """)
                 .param("changedSince", toUtc(changedSince))
                 .query(Long.class)
-                .single();
+                .optional();
+    }
+
+    int failStalledRuns(Duration stalledAfter) {
+        return jdbc.sql("""
+                        UPDATE sync_run SET status = 'FAILED', finished_at = now()
+                        WHERE status = 'RUNNING'
+                          AND now() - make_interval(secs => :stalledSeconds) > GREATEST(
+                              started_at,
+                              (SELECT max(applied_at) FROM sync_run_block WHERE run_id = sync_run.id))
+                        """)
+                .param("stalledSeconds", stalledAfter.toSeconds())
+                .update();
     }
 
     void finishReading(long runId, int blocksTotal, Instant readUntil) {

@@ -1,6 +1,8 @@
 package io.github.rogeriojss.erpsync.sync.ingestion;
 
+import io.github.rogeriojss.erpsync.sync.SyncProperties;
 import java.time.Instant;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -13,23 +15,34 @@ class CatalogSync {
     private final ErpClient erp;
     private final BlockPublisher publisher;
     private final SyncRunRepository runs;
+    private final SyncProperties properties;
 
-    CatalogSync(ErpClient erp, BlockPublisher publisher, SyncRunRepository runs) {
+    CatalogSync(ErpClient erp, BlockPublisher publisher, SyncRunRepository runs, SyncProperties properties) {
         this.erp = erp;
         this.publisher = publisher;
         this.runs = runs;
+        this.properties = properties;
     }
 
-    long run() {
+    Optional<Long> run() {
+        if (runs.failStalledRuns(properties.stalledAfter()) > 0) {
+            log.warn("A stalled run was marked as failed");
+        }
         Instant changedSince = runs.lastCompletedReadUntil().orElse(null);
-        long runId = runs.start(changedSince);
+        Optional<Long> runId = runs.startIfNoneIsRunning(changedSince);
+        runId.ifPresentOrElse(
+                id -> readAndPublishOrFail(id, changedSince),
+                () -> log.info("Another run is in progress, skipping this one"));
+        return runId;
+    }
+
+    private void readAndPublishOrFail(long runId, Instant changedSince) {
         try {
             readAndPublish(runId, changedSince);
         } catch (RuntimeException e) {
             runs.fail(runId);
             log.error("Run {} failed, the next one starts again from {}", runId, changedSince, e);
         }
-        return runId;
     }
 
     private void readAndPublish(long runId, Instant changedSince) {

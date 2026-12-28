@@ -14,5 +14,7 @@ public record SyncProperties(
         @NotNull URI erpUrl,
         @Min(1) @Max(1000) int pageSize,
         @NotNull Duration interval,
-        @NotNull Duration initialDelay) {
+        @NotNull Duration initialDelay,
+        @NotNull Duration retryDelay,
+        @NotNull Duration stalledAfter) {
 }

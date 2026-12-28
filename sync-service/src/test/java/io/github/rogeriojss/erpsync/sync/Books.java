@@ -14,4 +14,8 @@ public final class Books {
     public static Book book(String sku, String price, Instant updatedAt) {
         return new Book(sku, "O mapa de vidro", "Clara Prado", new BigDecimal(price), 7, updatedAt);
     }
+
+    public static Book bookWithoutPrice(String sku, Instant updatedAt) {
+        return new Book(sku, "O mapa de vidro", "Clara Prado", null, 7, updatedAt);
+    }
 }

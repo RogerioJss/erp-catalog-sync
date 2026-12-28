@@ -1,6 +1,7 @@
 package io.github.rogeriojss.erpsync.sync;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -11,7 +12,7 @@ import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-@SpringBootTest(properties = "sync.initial-delay=1h")
+@SpringBootTest(properties = {"sync.initial-delay=1h", "sync.retry-delay=200ms"})
 public abstract class IntegrationTest {
 
     @ServiceConnection
@@ -29,6 +30,9 @@ public abstract class IntegrationTest {
     @Autowired
     protected JdbcClient jdbc;
 
+    @Autowired
+    protected AmqpAdmin queues;
+
     @DynamicPropertySource
     static void erpUrl(DynamicPropertyRegistry registry) {
         registry.add("sync.erp-url", ERP::url);
@@ -38,6 +42,8 @@ public abstract class IntegrationTest {
     void startClean() {
         ERP.reset();
         jdbc.sql("TRUNCATE book, sync_run, sync_run_block").update();
+        queues.purgeQueue("catalog.book-blocks");
+        queues.purgeQueue("catalog.book-blocks.failed");
     }
 
     protected long countBooks() {

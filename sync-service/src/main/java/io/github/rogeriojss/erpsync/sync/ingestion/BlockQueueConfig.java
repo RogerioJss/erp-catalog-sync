@@ -12,10 +12,19 @@ import tools.jackson.databind.json.JsonMapper;
 class BlockQueueConfig {
 
     static final String BLOCK_QUEUE = "catalog.book-blocks";
+    static final String FAILED_BLOCK_QUEUE = "catalog.book-blocks.failed";
 
     @Bean
     Queue blockQueue() {
-        return QueueBuilder.durable(BLOCK_QUEUE).build();
+        return QueueBuilder.durable(BLOCK_QUEUE)
+                .deadLetterExchange("")
+                .deadLetterRoutingKey(FAILED_BLOCK_QUEUE)
+                .build();
+    }
+
+    @Bean
+    Queue failedBlockQueue() {
+        return QueueBuilder.durable(FAILED_BLOCK_QUEUE).build();
     }
 
     @Bean

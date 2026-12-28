@@ -4,6 +4,14 @@ import static io.github.rogeriojss.erpsync.sync.Books.NOON;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.rogeriojss.erpsync.sync.IntegrationTest;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -14,7 +22,7 @@ class SyncRunRepositoryTest extends IntegrationTest {
 
     @Test
     void completesOnlyWhenEveryBlockIsApplied() {
-        long runId = runs.start(null);
+        long runId = start();
         runs.finishReading(runId, 2, NOON);
 
         runs.registerAppliedBlock(runId, 2);
@@ -28,7 +36,7 @@ class SyncRunRepositoryTest extends IntegrationTest {
 
     @Test
     void doesNotCountARedeliveredBlockTwice() {
-        long runId = runs.start(null);
+        long runId = start();
         runs.finishReading(runId, 2, NOON);
 
         runs.registerAppliedBlock(runId, 1);
@@ -39,7 +47,7 @@ class SyncRunRepositoryTest extends IntegrationTest {
 
     @Test
     void doesNotCompleteWhileTheErpIsStillBeingRead() {
-        long runId = runs.start(null);
+        long runId = start();
         runs.registerAppliedBlock(runId, 1);
 
         assertThat(runs.completeIfAllBlocksApplied(runId)).isFalse();
@@ -47,7 +55,7 @@ class SyncRunRepositoryTest extends IntegrationTest {
 
     @Test
     void doesNotCompleteAFailedRun() {
-        long runId = runs.start(null);
+        long runId = start();
         runs.finishReading(runId, 1, NOON);
         runs.registerAppliedBlock(runId, 1);
         runs.fail(runId);
@@ -57,15 +65,58 @@ class SyncRunRepositoryTest extends IntegrationTest {
     }
 
     @Test
-    void neverMovesBackWhenAnOlderRunCompletesLater() {
-        long older = runs.start(null);
-        long newer = runs.start(null);
-        runs.finishReading(newer, 0, NOON.plusSeconds(60));
-        runs.completeIfAllBlocksApplied(newer);
+    void allowsOnlyOneRunAtATimeEvenWhenTwoCopiesStartTogether() throws Exception {
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            for (int round = 0; round < 20; round++) {
+                Callable<Optional<Long>> start = () -> runs.startIfNoneIsRunning(null);
+                List<Long> started = new ArrayList<>();
+                for (Future<Optional<Long>> attempt : threads.invokeAll(List.of(start, start))) {
+                    attempt.get().ifPresent(started::add);
+                }
 
-        runs.finishReading(older, 0, NOON);
-        runs.completeIfAllBlocksApplied(older);
+                assertThat(started).hasSize(1);
+                runs.fail(started.getFirst());
+            }
+        }
+    }
 
-        assertThat(runs.lastCompletedReadUntil()).contains(NOON.plusSeconds(60));
+    @Test
+    void failsARunThatStoppedMakingProgress() {
+        long runId = start();
+        runs.registerAppliedBlock(runId, 1);
+        moveToThePast(runId, "10 minutes", "4 minutes");
+
+        assertThat(runs.failStalledRuns(Duration.ofMinutes(3))).isEqualTo(1);
+        assertThat(runs.startIfNoneIsRunning(null)).isPresent();
+    }
+
+    @Test
+    void failsARunThatDiedBeforeTheFirstBlock() {
+        long runId = start();
+        moveToThePast(runId, "4 minutes", "0 minutes");
+
+        assertThat(runs.failStalledRuns(Duration.ofMinutes(3))).isEqualTo(1);
+    }
+
+    @Test
+    void keepsALongRunThatIsStillMakingProgress() {
+        long runId = start();
+        runs.registerAppliedBlock(runId, 1);
+        moveToThePast(runId, "10 minutes", "1 minute");
+
+        assertThat(runs.failStalledRuns(Duration.ofMinutes(3))).isZero();
+    }
+
+    private long start() {
+        return runs.startIfNoneIsRunning(null).orElseThrow();
+    }
+
+    private void moveToThePast(long runId, String startedAgo, String lastBlockAgo) {
+        jdbc.sql("UPDATE sync_run SET started_at = now() - ?::interval WHERE id = ?")
+                .params(startedAgo, runId)
+                .update();
+        jdbc.sql("UPDATE sync_run_block SET applied_at = now() - ?::interval WHERE run_id = ?")
+                .params(lastBlockAgo, runId)
+                .update();
     }
 }

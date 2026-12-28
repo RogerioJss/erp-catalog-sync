@@ -47,8 +47,18 @@ public class FakeErp {
         answers.add(new Answer(200, "{\"items\":[" + items + "],\"nextCursor\":" + cursor + "}"));
     }
 
-    public void willFail() {
-        answers.add(new Answer(500, "{}"));
+    public void willReturn(String json) {
+        answers.add(new Answer(200, json));
+    }
+
+    public void willFail(int times) {
+        for (int i = 0; i < times; i++) {
+            answers.add(new Answer(500, "{}"));
+        }
+    }
+
+    public void willRefuse() {
+        answers.add(new Answer(400, "{}"));
     }
 
     public List<String> queries() {

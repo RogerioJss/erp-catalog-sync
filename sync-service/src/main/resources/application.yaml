@@ -24,3 +24,5 @@ sync:
   page-size: 500
   interval: 1m
   initial-delay: 5s
+  retry-delay: 500ms
+  stalled-after: 3m

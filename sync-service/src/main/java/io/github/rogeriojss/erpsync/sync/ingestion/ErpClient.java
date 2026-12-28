@@ -3,7 +3,10 @@ package io.github.rogeriojss.erpsync.sync.ingestion;
 import io.github.rogeriojss.erpsync.sync.SyncProperties;
 import java.time.Instant;
 import java.util.Optional;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 @Component
@@ -17,6 +20,11 @@ class ErpClient {
         this.pageSize = properties.pageSize();
     }
 
+    @Retryable(
+            includes = {HttpServerErrorException.class, ResourceAccessException.class},
+            maxRetries = 3,
+            delayString = "${sync.retry-delay}",
+            multiplier = 2)
     ErpPage fetchPage(Instant changedSince, String cursor) {
         return http.get()
                 .uri(uri -> uri.path("/api/books")

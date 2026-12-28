@@ -31,7 +31,7 @@ class CatalogSyncTest extends IntegrationTest {
         ERP.willReturnPage("next", book("BK-1", "10.00", NOON), book("BK-2", "20.00", NOON.plusSeconds(1)));
         ERP.willReturnPage(null, book("BK-3", "30.00", NOON.plusSeconds(2)));
 
-        awaitCompleted(sync.run());
+        awaitCompleted(sync.run().orElseThrow());
 
         assertThat(countBooks()).isEqualTo(3);
         assertThat(ERP.queries()).containsExactly("size=500", "size=500&cursor=next");
@@ -43,7 +43,7 @@ class CatalogSyncTest extends IntegrationTest {
         completeARunUntilNoon();
 
         ERP.willReturnPage(null, book("BK-1", "45.00", NOON.plusSeconds(9)));
-        awaitCompleted(sync.run());
+        awaitCompleted(sync.run().orElseThrow());
 
         assertThat(ERP.queries().getLast()).isEqualTo("size=500&updatedSince=" + NOON);
         assertThat(runs.lastCompletedReadUntil()).contains(NOON.plusSeconds(9));
@@ -54,11 +54,11 @@ class CatalogSyncTest extends IntegrationTest {
         completeARunUntilNoon();
 
         ERP.willReturnPage("next", book("BK-2", "20.00", NOON.plusSeconds(5)));
-        ERP.willFail();
-        long failed = sync.run();
+        ERP.willFail(4);
+        long failed = sync.run().orElseThrow();
 
         ERP.willReturnPage(null, book("BK-2", "20.00", NOON.plusSeconds(5)));
-        awaitCompleted(sync.run());
+        awaitCompleted(sync.run().orElseThrow());
 
         assertThat(statusOf(failed)).isEqualTo("FAILED");
         assertThat(ERP.queries().getLast()).isEqualTo("size=500&updatedSince=" + NOON);
@@ -66,11 +66,50 @@ class CatalogSyncTest extends IntegrationTest {
     }
 
     @Test
+    void survivesAShortErpFailureWithoutLosingTheRun() {
+        ERP.willReturnPage("next", book("BK-1", "10.00", NOON));
+        ERP.willFail(3);
+        ERP.willReturnPage(null, book("BK-2", "20.00", NOON.plusSeconds(1)));
+
+        awaitCompleted(sync.run().orElseThrow());
+
+        assertThat(countBooks()).isEqualTo(2);
+    }
+
+    @Test
+    void doesNotInsistWhenTheErpRefusesTheRequest() {
+        ERP.willRefuse();
+
+        long runId = sync.run().orElseThrow();
+
+        assertThat(statusOf(runId)).isEqualTo("FAILED");
+        assertThat(ERP.queries()).hasSize(1);
+    }
+
+    @Test
+    void failsTheRunWhenABookComesWithoutItsCode() {
+        ERP.willReturn("""
+                {"items":[{"title":"Sem código","price":10,"stock":1,"updatedAt":"2026-01-10T12:00:00Z"}]}
+                """);
+
+        assertThat(statusOf(sync.run().orElseThrow())).isEqualTo("FAILED");
+        assertThat(countBooks()).isZero();
+    }
+
+    @Test
+    void doesNotReadTheErpWhileAnotherRunIsInProgress() {
+        runs.startIfNoneIsRunning(null);
+
+        assertThat(sync.run()).isEmpty();
+        assertThat(ERP.queries()).isEmpty();
+    }
+
+    @Test
     void completesWhenNothingChanged() {
         completeARunUntilNoon();
 
         ERP.willReturnPage(null);
-        awaitCompleted(sync.run());
+        awaitCompleted(sync.run().orElseThrow());
 
         assertThat(runs.lastCompletedReadUntil()).contains(NOON);
     }
@@ -79,7 +118,7 @@ class CatalogSyncTest extends IntegrationTest {
     void completesWhenTheLastBlocksFinishAtTheSameTime() throws Exception {
         try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
             for (int round = 0; round < 30; round++) {
-                long runId = runs.start(null);
+                long runId = runs.startIfNoneIsRunning(null).orElseThrow();
                 runs.finishReading(runId, 2, NOON);
 
                 List<Callable<Void>> tasks = List.of(receive(runId, 1), receive(runId, 2));
@@ -101,7 +140,7 @@ class CatalogSyncTest extends IntegrationTest {
 
     private void completeARunUntilNoon() {
         ERP.willReturnPage(null, book("BK-1", "50.00", NOON));
-        awaitCompleted(sync.run());
+        awaitCompleted(sync.run().orElseThrow());
     }
 
     private void awaitCompleted(long runId) {
